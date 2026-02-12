@@ -1,0 +1,107 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// Supported subjects for classification.
+enum Subject {
+  MATH
+  PHYSICS
+  OTHER
+}
+
+/// Rough difficulty band for the problem.
+enum Level {
+  PRIMARY_MIDDLE
+  HIGH_SCHOOL
+  INTRO_UNIVERSITY
+  UNKNOWN
+}
+
+/// Optional student record (can be wired to Supabase Auth later).
+model Student {
+  id        String    @id @default(cuid())
+  email     String?   @unique
+  createdAt DateTime  @default(now())
+
+  problems  Problem[]
+}
+
+/// Original problem submitted by a (possibly anonymous) student.
+model Problem {
+  id         String    @id @default(cuid())
+  studentId  String?
+  student    Student?  @relation(fields: [studentId], references: [id])
+
+  subject    Subject
+  level      Level
+
+  promptText String
+
+  createdAt  DateTime  @default(now())
+
+  solution   Solution?
+}
+
+/// Structured solution returned by the solver.
+model Solution {
+  id               String            @id @default(cuid())
+
+  problemId        String            @unique
+  problem          Problem           @relation(fields: [problemId], references: [id])
+
+  /// JSON blob containing ordered steps with operation/expression/reasoning.
+  stepsJson        Json
+
+  /// JSON blob for final answer (value, units, reasoning).
+  finalAnswerJson  Json
+
+  /// JSON blob for key concepts (name, description, formula).
+  conceptsJson     Json
+
+  practiceProblems PracticeProblem[]
+  feedback         Feedback[]
+
+  createdAt        DateTime          @default(now())
+}
+
+/// Generated practice problems, hints, and optional full solutions.
+model PracticeProblem {
+  id           String   @id @default(cuid())
+
+  solutionId   String
+  solution     Solution @relation(fields: [solutionId], references: [id])
+
+  problemText  String
+
+  /// JSON array of 2–3 progressive hints.
+  hintsJson    Json
+
+  /// JSON blob for full step-by-step solution (same structure as Solution.stepsJson/finalAnswerJson).
+  solutionJson Json
+
+  createdAt    DateTime @default(now())
+}
+
+/// Student feedback used for measuring success.
+model Feedback {
+  id              String   @id @default(cuid())
+
+  solutionId      String
+  solution        Solution @relation(fields: [solutionId], references: [id])
+
+  /// Whether the student felt they understood how to solve similar problems.
+  understood      Boolean
+
+  /// Optional 1–5 difficulty rating (or null if not provided).
+  difficultyRating Int?
+
+  /// Optional free-text comments from the student.
+  comments        String?
+
+  createdAt       DateTime @default(now())
+}
+
